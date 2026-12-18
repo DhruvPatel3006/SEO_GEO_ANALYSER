@@ -51,8 +51,12 @@ final class GuzzleFetcher implements PinnedFetcherInterface
         $client = $this->client($config);
         $times = [];
         $options = $this->options($config, $times);
-        $options['curl'] = [CURLOPT_RESOLVE => [$target->resolveEntry()]];
-        $options['force_ip_resolve'] = str_contains($target->preferredAddress(), ':') ? 'v6' : 'v4';
+        $options['curl'] = [
+            CURLOPT_RESOLVE   => [$target->resolveEntry()],
+            CURLOPT_IPRESOLVE => str_contains($target->preferredAddress(), ':')
+                ? CURL_IPRESOLVE_V6
+                : CURL_IPRESOLVE_V4,
+        ];
 
         try {
             $response = $client->request('GET', $url, $options);
@@ -153,7 +157,10 @@ final class GuzzleFetcher implements PinnedFetcherInterface
             ],
             'http_errors'     => false,
             'decode_content'  => true,
-            'stream'          => true,
+            // Never enable 'stream': Guzzle routes streamed requests to its
+            // StreamHandler, which ignores curl options (defeating the SSRF
+            // address pin) and reports every fopen() failure, including TLS
+            // verification errors, as "Connection refused".
             'on_stats'        => static function (TransferStats $stats) use (&$times): void {
                 $times[(string) $stats->getEffectiveUri()] = (int) round($stats->getTransferTime() * 1000);
             },
@@ -218,10 +225,14 @@ final class GuzzleFetcher implements PinnedFetcherInterface
 
     private function errorResponse(string $url, GuzzleException|\Throwable $e): PageResponse
     {
-        $code = 'REQUEST_FAILED';
-        if ($e instanceof ConnectException) {
-            $code = str_contains(strtolower($e->getMessage()), 'timed out') ? 'CONNECT_TIMEOUT' : 'DNS_ERROR';
-        }
+        $message = strtolower($e->getMessage());
+        $code = match (true) {
+            str_contains($message, 'ssl') || str_contains($message, 'certificate') => 'TLS_ERROR',
+            str_contains($message, 'could not resolve host')                       => 'DNS_ERROR',
+            $e instanceof ConnectException && str_contains($message, 'timed out')   => 'CONNECT_TIMEOUT',
+            $e instanceof ConnectException                                          => 'CONNECT_ERROR',
+            default                                                                 => 'REQUEST_FAILED',
+        };
 
         return new PageResponse(
             url: $url,
