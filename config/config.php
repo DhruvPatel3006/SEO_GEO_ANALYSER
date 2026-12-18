@@ -17,7 +17,7 @@ define('CRAWL_DELAY_MS', 200);                // delay between requests in ms
 define('CRAWL_USER_AGENT', 'OptimAIBot/2.0 (SEO+GEO Analyzer)');
 
 // Scrapling Configuration
-define('SCRAPLING_ENABLED', true);            // set true to use Python Scrapling fetcher
+define('SCRAPLING_ENABLED', false);           // optional Python bridge; native Guzzle fetcher is the default
 define('SCRAPLING_SERVER_URL', 'http://127.0.0.1:8199'); // Scrapling bridge URL
 
 // AI Generation (Gemini)

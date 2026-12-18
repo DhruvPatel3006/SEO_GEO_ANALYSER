@@ -22,9 +22,21 @@ class CrawlCheckpoint
 
     /**
      * Initializes a new crawl job in the database.
+     *
+     * @param int|null $queueJobId jobs.id when the crawl runs inside a queue worker
      */
-    public function createJob(string $jobId, string $targetUrl, string $baseUrl, string $domain): void
+    public function createJob(string $jobId, string $targetUrl, string $baseUrl, string $domain, ?int $queueJobId = null): void
     {
+        if ($queueJobId !== null) {
+            $stmt = $this->db->prepare("
+                INSERT INTO crawl_jobs (id, job_id, target_url, base_url, domain, status)
+                VALUES (?, ?, ?, ?, ?, 'running')
+            ");
+            $stmt->execute([$jobId, $queueJobId, $targetUrl, $baseUrl, $domain]);
+
+            return;
+        }
+
         $stmt = $this->db->prepare("
             INSERT INTO crawl_jobs (id, target_url, base_url, domain, status)
             VALUES (?, ?, ?, ?, 'running')
@@ -75,15 +87,38 @@ class CrawlCheckpoint
 
     /**
      * Marks a crawl job as completed, errored, or paused.
+     *
+     * @param array<string, string> $errors URL => error message
      */
-    public function finalizeJob(string $jobId, string $status, string $stopReason, float $totalTimeSeconds): void
-    {
+    public function finalizeJob(
+        string $jobId,
+        string $status,
+        string $stopReason,
+        float $totalTimeSeconds,
+        int $pagesCrawled = 0,
+        int $pagesErrored = 0,
+        array $errors = []
+    ): void {
         $stmt = $this->db->prepare("
             UPDATE crawl_jobs
-            SET status = ?, stop_reason = ?, total_time_seconds = ?, updated_at = CURRENT_TIMESTAMP
+            SET status = ?,
+                stop_reason = ?,
+                total_time_seconds = ?,
+                pages_crawled = ?,
+                pages_errored = ?,
+                errors_json = ?,
+                updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         ");
-        $stmt->execute([$status, $stopReason, $totalTimeSeconds, $jobId]);
+        $stmt->execute([
+            $status,
+            $stopReason,
+            $totalTimeSeconds,
+            $pagesCrawled,
+            $pagesErrored,
+            $errors === [] ? null : json_encode($errors, JSON_UNESCAPED_SLASHES),
+            $jobId,
+        ]);
     }
 
     /**

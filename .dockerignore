@@ -1,0 +1,9 @@
+.git
+.env
+vendor
+node_modules
+storage/logs/*
+var/*
+*.pdf
+.dockerignore
+docker-compose.override.yml

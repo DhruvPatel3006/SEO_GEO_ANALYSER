@@ -1,6 +1,16 @@
 # Environment files (contain secrets)
 .env
 
+# Dependencies
+/vendor/
+
+# Runtime data
+/storage/logs/*
+/var/
+.phpunit.cache/
+.phpunit.result.cache
+.php-cs-fixer.cache
+
 # IDE
 .idea/
 .vscode/

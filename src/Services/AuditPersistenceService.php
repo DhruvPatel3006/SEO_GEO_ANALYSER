@@ -108,7 +108,9 @@ class AuditPersistenceService
                     'check_id'   => $this->slugify($check['name'] ?? 'unknown'),
                     'title'      => $check['name'] ?? 'Unknown Check',
                     'severity'   => $this->mapSeverity($check['severity'] ?? 'low'),
-                    'status'     => $check['status'] ?? 'pass',
+                    // audit_issues.status is ENUM('pass','fail'); a warning is a
+                    // failing issue whose severity carries the nuance.
+                    'status'     => ($check['status'] ?? 'pass') === 'pass' ? 'pass' : 'fail',
                     'detail'     => $check['detail'] ?? null,
                     'fix_hint'   => null,
                     'deduction'  => $check['deduction'] ?? 0,

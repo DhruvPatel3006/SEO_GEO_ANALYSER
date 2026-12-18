@@ -30,6 +30,8 @@ class CrawlConfig
     public int $checkpointIntervalPages;
     public int $maxRetries;
     public int $retryBackoffMs;
+    public int $maxRedirects;
+    public ?int $jobId;
     /** @var callable|null function(array $stats): void */
     public $onProgress = null;
 
@@ -51,6 +53,8 @@ class CrawlConfig
         ?int $checkpointIntervalPages = null,
         ?int $maxRetries = null,
         ?int $retryBackoffMs = null,
+        ?int $maxRedirects = null,
+        ?int $jobId = null,
         ?callable $onProgress = null
     ) {
         $this->maxPages              = $maxPages ?? (defined('CRAWL_MAX_PAGES') ? CRAWL_MAX_PAGES : 6000);
@@ -72,6 +76,8 @@ class CrawlConfig
         $this->checkpointIntervalPages = $checkpointIntervalPages ?? 50;
         $this->maxRetries            = $maxRetries ?? 2;
         $this->retryBackoffMs        = $retryBackoffMs ?? 500;
+        $this->maxRedirects          = $maxRedirects ?? 5;
+        $this->jobId                 = $jobId;
         $this->onProgress            = $onProgress;
         
         // Cap maxPages to prevent runaway crawls

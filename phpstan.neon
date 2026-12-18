@@ -1,0 +1,10 @@
+parameters:
+    level: 6
+    paths:
+        - app
+    scanDirectories:
+        - src
+        - config
+    tmpDir: var/phpstan
+    treatPhpDocTypesAsCertain: true
+    reportUnmatchedIgnoredErrors: true

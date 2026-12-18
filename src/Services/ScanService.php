@@ -63,7 +63,14 @@ class ScanService
 
         // Validate we got at least the homepage
         if ($crawlResult->homepageResponse === null) {
-            throw new \Exception('Could not fetch the target URL. The crawl returned no pages.');
+            $details = [];
+            foreach (array_slice($crawlResult->errors, 0, 3, true) as $failedUrl => $message) {
+                $details[] = mb_substr((string) $message, 0, 300);
+            }
+            $suffix = $details === [] ? '' : ' Details: ' . implode(' | ', $details);
+            throw new \Exception(
+                'Could not fetch the target URL. The crawl returned no pages.' . $suffix
+            );
         }
 
         if ($crawlResult->homepageResponse->statusCode !== 200) {

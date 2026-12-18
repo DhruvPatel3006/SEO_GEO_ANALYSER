@@ -79,8 +79,11 @@ class CrawlEngine
     public function __construct(?CrawlConfig $config = null)
     {
         $this->config = $config ?? new CrawlConfig();
-        
-        $this->fetcher = new ScraplingFetcher();
+
+        // Native Guzzle fetcher is the default; the Python bridge is opt-in.
+        $this->fetcher = $this->config->useScrapling
+            ? new ScraplingFetcher()
+            : new \OptimAI\Domain\Crawl\GuzzleFetcher();
 
         $this->parser = new Parser();
         $this->robotsChecker = new RobotsChecker();
@@ -104,7 +107,7 @@ class CrawlEngine
         $result->targetUrl = $targetUrl;
 
         // Initialize Job in DB
-        $this->checkpoint->createJob($jobId, $targetUrl, $baseUrl, $domain);
+        $this->checkpoint->createJob($jobId, $targetUrl, $baseUrl, $domain, $this->config->jobId);
 
         // Fetch discovery files
         $this->fetchDiscoveryFiles($result, $baseUrl);
@@ -259,6 +262,11 @@ class CrawlEngine
         // Run the pool
         $this->fetcher->fetchPool($iterator, $this->config, $onComplete);
 
+        // A crawl that never obtained the seed page is a failure, not "complete".
+        if ($result->homepageResponse === null) {
+            $result->stopReason = 'error';
+        }
+
         if (empty($result->stopReason)) {
             $result->stopReason = 'complete';
         }
@@ -266,7 +274,15 @@ class CrawlEngine
         $result->totalTimeSeconds = microtime(true) - $startTime;
 
         // Finalize
-        $this->checkpoint->finalizeJob($jobId, 'completed', $result->stopReason, $result->totalTimeSeconds);
+        $this->checkpoint->finalizeJob(
+            $jobId,
+            $result->stopReason === 'error' ? 'errored' : 'completed',
+            $result->stopReason,
+            $result->totalTimeSeconds,
+            $result->pagesCrawled,
+            $result->pagesErrored,
+            $result->errors
+        );
 
         return $result;
     }
