@@ -97,6 +97,22 @@ final class FrontierRepository
     }
 
     /**
+     * Record a redirect target as handled without queueing it.
+     */
+    public function markSeen(string $crawlJobId, string $url): void
+    {
+        $key = self::keyFor($url);
+        $this->db->prepare(
+            "INSERT IGNORE INTO crawl_frontier (crawl_job_id, url_key, url, depth, priority, state)
+             VALUES (?, ?, ?, 0, 5, 'done')",
+        )->execute([$crawlJobId, $key, $url]);
+        $this->db->prepare(
+            "UPDATE crawl_frontier SET state = 'done'
+              WHERE crawl_job_id = ? AND url_key = ? AND state = 'queued'",
+        )->execute([$crawlJobId, $key]);
+    }
+
+    /**
      * Reset in-flight rows after a crash. Rows over the attempt limit fail.
      *
      * @return int number of rows returned to the queue

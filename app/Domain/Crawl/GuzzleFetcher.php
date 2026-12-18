@@ -24,7 +24,7 @@ use Psr\Http\Message\ResponseInterface;
  * Scrapling bridge (blueprint D-01). It enforces timeouts, response size caps,
  * redirect limits, TLS verification, retries, and bounded concurrency.
  */
-final class GuzzleFetcher implements FetcherInterface
+final class GuzzleFetcher implements PinnedFetcherInterface
 {
     private const RETRY_STATUSES = [429, 500, 502, 503, 504];
 
@@ -35,6 +35,27 @@ final class GuzzleFetcher implements FetcherInterface
 
         try {
             $response = $client->request('GET', $url, $this->options($config, $times));
+        } catch (GuzzleException $e) {
+            return $this->errorResponse($url, $e);
+        }
+
+        return $this->toPageResponse($url, $response, $config, $times[$url] ?? 0);
+    }
+
+    /**
+     * Fetch with a pre-validated address pin (CURLOPT_RESOLVE), so DNS cannot
+     * be rebound between validation and connection.
+     */
+    public function fetchPinned(string $url, PinnedTarget $target, CrawlConfig $config): PageResponse
+    {
+        $client = $this->client($config);
+        $times = [];
+        $options = $this->options($config, $times);
+        $options['curl'] = [CURLOPT_RESOLVE => [$target->resolveEntry()]];
+        $options['force_ip_resolve'] = str_contains($target->preferredAddress(), ':') ? 'v6' : 'v4';
+
+        try {
+            $response = $client->request('GET', $url, $options);
         } catch (GuzzleException $e) {
             return $this->errorResponse($url, $e);
         }
